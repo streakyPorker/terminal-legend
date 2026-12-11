@@ -1,4 +1,4 @@
-import type { EngineInterface } from 'claude-code'
+import type { EnginePort } from '../platform'
 import type { WorldState } from '../types'
 import { BUILDING_IDS, DEFAULT_TAX_RATES, emptyBuildingProfits, emptyTaxBaseQty } from './data'
 import { normalizeConstructionQueue } from './sim'
@@ -11,7 +11,7 @@ const safeName = (name: string | undefined): string => {
   return cleaned === '' ? 'save' : cleaned
 }
 
-async function projectRoot($: EngineInterface): Promise<string> {
+async function projectRoot($: EnginePort): Promise<string> {
   try {
     return await $.session.root()
   } catch {
@@ -19,13 +19,13 @@ async function projectRoot($: EngineInterface): Promise<string> {
   }
 }
 
-export async function savePath($: EngineInterface, name?: string): Promise<string> {
+export async function savePath($: EnginePort, name?: string): Promise<string> {
   const root = await projectRoot($)
   return `${root}/.terminal-legend/${safeName(name)}.json`
 }
 
 export async function saveGame(
-  $: EngineInterface,
+  $: EnginePort,
   world: WorldState,
   name?: string,
 ): Promise<string> {
@@ -116,7 +116,7 @@ export function parseWorld(raw: unknown): WorldState | undefined {
 }
 
 export async function loadGame(
-  $: EngineInterface,
+  $: EnginePort,
   name?: string,
 ): Promise<WorldState | undefined> {
   const path = await savePath($, name)
@@ -134,7 +134,7 @@ export async function loadGame(
   }
 }
 
-export async function hasSave($: EngineInterface, name?: string): Promise<boolean> {
+export async function hasSave($: EnginePort, name?: string): Promise<boolean> {
   try {
     return await $.fs.exists(await savePath($, name))
   } catch {

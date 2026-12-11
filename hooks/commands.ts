@@ -5,7 +5,7 @@ import { applyCheat, type CheatParams } from '../engine/cheat'
 import { applyDecision, clamp, clone, newWorld } from '../engine/sim'
 import { loadGame, saveGame } from '../engine/save'
 import { countryTag, fmtDateLong } from '../view/format'
-import { helpText } from '../view/panels'
+import { helpText } from '../view/help'
 import {
   activeWorld,
   isDelegatedRun,

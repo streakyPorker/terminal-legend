@@ -1,4 +1,4 @@
-import type { EngineInterface } from 'claude-code'
+import type { EnginePort } from '../platform'
 import type { BuildingId, Country, GameDate, SituationStance, WorldState } from '../types'
 import {
   BUILDINGS,
@@ -406,7 +406,7 @@ function parseDecisions(
 }
 
 export async function decideForAi(
-  $: EngineInterface,
+  $: EnginePort,
   world: WorldState,
   rng: Rng,
 ): Promise<AiReport> {
