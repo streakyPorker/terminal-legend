@@ -97,12 +97,23 @@ const cases: TestCase[] = [
     },
   },
   {
-    name: 'renders a placeholder for a tab that is not ported yet',
+    name: 'renders every tab within width and without leaking numbers',
     fn: () => {
       const { panel } = makePanel()
-      panel.handleInput('3') // rankings
-      const lines = panel.render(80)
-      assertIncludes(lines.join('\n'), '尚未移植', 'placeholder text')
+      const tabs = ['council', 'overview', 'rankings', 'market', 'economy', 'pops', 'diplomacy', 'military', 'tech', 'events', 'log']
+      for (const tab of tabs) {
+        panel.handleInput(String((tabs.indexOf(tab) + 1) % 10))
+        for (const width of [40, 80, 120]) {
+          const lines = panel.render(width)
+          assertWithinWidth(lines, width, `panel:${tab}@${width}`)
+          assertNoNaN(lines, `panel:${tab}@${width}`)
+          const text = lines.join('\n')
+          assert(
+            !text.includes('尚未移植'),
+            `tab ${tab} still renders the not-ported placeholder`,
+          )
+        }
+      }
     },
   },
   {

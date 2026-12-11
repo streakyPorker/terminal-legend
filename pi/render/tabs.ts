@@ -3,13 +3,23 @@
  *
  * Each entry renders one tab to lines. A tab that has not been ported yet
  * renders a placeholder rather than throwing, so the panel stays usable while
- * the port is in progress and a missing file is impossible to load.
+ * the port is in progress and a missing renderer is impossible to load.
  */
 
 import type { CouncilState, TabId, WorldState } from '../../types'
 import type { Kit } from './kit'
-import { renderOverview } from './panels/overview'
 import { renderCouncil } from './panels/council'
+import { renderConstruction } from './panels/construction'
+import { renderDiplomacy } from './panels/diplomacy'
+import { renderEconomy } from './panels/economy'
+import { renderEvents } from './panels/events'
+import { renderLog } from './panels/log'
+import { renderMarket } from './panels/market'
+import { renderMilitary } from './panels/military'
+import { renderOverview } from './panels/overview'
+import { renderPops } from './panels/pops'
+import { renderRankings } from './panels/rankings'
+import { renderTech } from './panels/tech'
 
 export type TabContext = {
   council: CouncilState
@@ -31,9 +41,18 @@ export const TAB_LABELS: [TabId, string][] = [
   ['log', '日志'],
 ]
 
-const renderers: Partial<Record<TabId, TabRenderer>> = {
+const renderers: Record<TabId, TabRenderer> = {
   council: (world, kit, context) => renderCouncil(world, kit, { council: context.council }),
   overview: (world, kit) => renderOverview(world, kit),
+  rankings: (world, kit) => renderRankings(world, kit),
+  market: (world, kit) => renderMarket(world, kit),
+  economy: (world, kit) => renderEconomy(world, kit),
+  pops: (world, kit) => renderPops(world, kit),
+  diplomacy: (world, kit) => renderDiplomacy(world, kit),
+  military: (world, kit) => renderMilitary(world, kit),
+  tech: (world, kit) => renderTech(world, kit),
+  events: (world, kit) => renderEvents(world, kit),
+  log: (world, kit) => renderLog(world, kit),
 }
 
 export function renderTab(tab: TabId, world: WorldState, kit: Kit, context: TabContext): string[] {
@@ -48,7 +67,12 @@ export function renderTab(tab: TabId, world: WorldState, kit: Kit, context: TabC
   return renderer(world, kit, context)
 }
 
-/** Used by the host to know which tabs are real. */
+/** True when every tab has a renderer; the host shows a notice otherwise. */
 export function isPorted(tab: TabId): boolean {
   return renderers[tab] !== undefined
+}
+
+/** The construction tab is reachable from the council tab in the Claude UI. */
+export function renderConstructionTab(world: WorldState, kit: Kit): string[] {
+  return renderConstruction(world, kit)
 }

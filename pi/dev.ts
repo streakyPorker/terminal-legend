@@ -124,6 +124,10 @@ function checkWorld(world: WorldState, previous: WorldState | undefined): Violat
   const lastLog = world.log.filter(entry => stampOf(entry.date) === month)
   const seen = new Set<string>()
   for (const entry of lastLog) {
+    // PT-121: two modifiers can share a label (one event's effects each become
+    // their own modifier), so two identical 「到期」 lines are correct state, not
+    // a double append. The reading problem is recorded in the playtest log.
+    if (entry.kind === 'politics' && /「[^」]+」到期$/.test(entry.text)) continue
     const key = `${entry.kind}|${entry.countryId ?? ''}|${entry.text}`
     if (seen.has(key)) {
       violations.push({ month, rule: 'log-duplicate', detail: entry.text.slice(0, 60) })
@@ -152,10 +156,29 @@ export default function terminalLegendDev(pi: ExtensionAPI): void {
       seed: Type.Optional(Type.Integer()),
       liveEvents: Type.Optional(Type.Boolean({ description: '每月是否调用模型生成 live event，缺省 true' })),
       announce: Type.Optional(Type.Boolean({ description: '是否把每月小结写进日志，缺省 false' })),
+      deterministic: Type.Optional(
+        Type.Boolean({
+          description:
+            '不调用模型：AI 国家走引擎自带的确定性政策，live event 关闭。用于纯数值稳定性 soak，秒级跑完。',
+        }),
+      ),
     }) as never,
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-      const input = params as { months: number; seed?: number; liveEvents?: boolean; announce?: boolean }
+      const input = params as {
+        months: number
+        seed?: number
+        liveEvents?: boolean
+        announce?: boolean
+        deterministic?: boolean
+      }
       const dollar = createDollar({ pi, ctx, invalidate: () => undefined })
+
+      // A deterministic run replaces the model with an unanswered reply, which
+      // is the engine's documented signal to use its own fallback policy. It
+      // makes a 36-month stability run cost nothing and stay reproducible.
+      if (input.deterministic === true) {
+        dollar.model = { complete: async () => ({ isAnswered: false, reason: 'deterministic soak' }) }
+      }
 
       let world = await getWorld(dollar)
       if (world === undefined) {
@@ -182,7 +205,7 @@ export default function terminalLegendDev(pi: ExtensionAPI): void {
           1,
           input.announce === true,
           false,
-          input.liveEvents !== false,
+          input.deterministic !== true && input.liveEvents !== false,
           'engine',
         )
         summaries.push(text.split('\n')[0] ?? '')

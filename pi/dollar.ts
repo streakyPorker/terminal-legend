@@ -195,5 +195,17 @@ export function createDollar(host: DollarHost): any {
         throw new Error('terminal-legend(pi): no subagent transport')
       },
     },
+
+    clock: {
+      /** `$.clock.after` — a cancellable timer, used to bound the secretary wait. */
+      after(ms: number, fn: () => void) {
+        const handle = setTimeout(fn, ms)
+        return {
+          cancel() {
+            clearTimeout(handle)
+          },
+        }
+      },
+    },
   }
 }

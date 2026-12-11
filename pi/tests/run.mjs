@@ -1,5 +1,9 @@
 /**
- * Runs every `*.test.ts` under pi/tests through jiti.
+ * Runs every `*.spec.ts` under pi/tests through jiti.
+ *
+ * The suffix is `.spec.ts`, not `.test.ts`: `claude plugin test .` runs every
+ * `*.test.ts` it finds in the repo, and these cases do not import Claude's test
+ * kit, so a `.test.ts` here is reported as a file that failed to load.
  *
  *   node pi/tests/run.mjs            # all tests
  *   node pi/tests/run.mjs width      # only files whose path contains "width"
