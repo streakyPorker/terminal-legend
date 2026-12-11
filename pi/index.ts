@@ -49,7 +49,10 @@ import {
   handleV3Status,
 } from '../hooks/tools'
 import { runV3Command } from '../hooks/commands'
+import { councilAction } from '../hooks/council'
 import { createDollar } from './dollar'
+import { PanelComponent, type PanelSnapshot } from './render/panel'
+import { themePalette } from './render/theme'
 
 const HUD_ID = 'terminal-legend'
 
@@ -175,6 +178,98 @@ export default function terminalLegend(pi: ExtensionAPI): void {
     return undefined
   })
 
+  // ---------------------------------------------------------------- panel
+
+  /** The world and ui the panel draws from, or undefined when no game is on. */
+  async function snapshot(dollar: unknown): Promise<PanelSnapshot | undefined> {
+    const current = await activeWorld(dollar as never)
+    if (current === undefined) return undefined
+    return { world: current.world, ui: current.ui }
+  }
+
+  /**
+   * Opens the interactive panel as an overlay.
+   *
+   * An overlay owns the keyboard while it is up, so the panel is opened on
+   * request and `q` hands input back; nothing is stolen from the editor while
+   * you are playing through the conversation.
+   */
+  async function openPanel(ctx: ExtensionContext): Promise<string> {
+    const dollar = createDollar({ pi, ctx, invalidate: invalidateHud })
+    const initial = await snapshot(dollar)
+    if (initial === undefined) return '还没有进行中的游戏。用 /v3 new 开一局。'
+
+    await ctx.ui.custom<void>(
+      (tui, theme, _keybindings, done) => {
+        const component = new PanelComponent(
+          { requestRender: () => tui.requestRender() },
+          initial,
+          {
+            advance: () => {
+              void (async () => {
+                const text = await councilAction(dollar, 'approve', undefined, 'ui')
+                const next = await snapshot(dollar)
+                if (next !== undefined) component.update(next)
+                component.notice(text.split('\n')[0] ?? '')
+                void drawHud(ctx)
+              })()
+            },
+            run: () => {
+              done()
+              driveRemaining = Math.max(1, initial.ui.council.isOpen ? 1 : 12)
+              pi.sendUserMessage(
+                `【托管】开始托管推进。每月先 v3_status，处理最要紧的一件事，再 v3_advance。`,
+              )
+            },
+            secretary: () => {
+              component.notice('pi 下没有子 agent 通道，秘书不可用；用 r 托管让本会话逐月推进。')
+            },
+            cycleMonths: () => {
+              void (async () => {
+                const months = [1, 3, 6, 12]
+                const current = initial.world.secretary.delegation.months
+                const index = months.indexOf(current)
+                const next = months[(index + 1) % months.length] ?? 1
+                await councilAction(dollar, 'months', next, 'ui')
+                const fresh = await snapshot(dollar)
+                if (fresh !== undefined) component.update(fresh)
+                component.notice(`托管月数 ${next}`)
+              })()
+            },
+            toggleInternal: () => {
+              void (async () => {
+                await councilAction(dollar, 'delegate-internal', undefined, 'ui')
+                const next = await snapshot(dollar)
+                if (next !== undefined) component.update(next)
+              })()
+            },
+            toggleDiplomacy: () => {
+              void (async () => {
+                await councilAction(dollar, 'delegate-diplomacy', undefined, 'ui')
+                const next = await snapshot(dollar)
+                if (next !== undefined) component.update(next)
+              })()
+            },
+            save: () => {
+              void (async () => {
+                const result = await runV3Command(dollar, { args: 'save' } as never, 'session')
+                component.notice(result.text)
+              })()
+            },
+            close: () => done(),
+            selectTab: (tab) => {
+              void patchUi(dollar, { tab })
+            },
+          },
+          themePalette(theme as never),
+        )
+        return component
+      },
+      { overlay: true, overlayOptions: { width: '92%', maxHeight: '92%', anchor: 'center' } },
+    )
+    return ''
+  }
+
   // ---------------------------------------------------------------- command
 
   pi.registerCommand('v3', {
@@ -184,6 +279,10 @@ export default function terminalLegend(pi: ExtensionAPI): void {
       const dollar = createDollar({ pi, ctx, invalidate: invalidateHud })
       const parts = args.trim().split(/\s+/).filter(part => part !== '')
       const sub = (parts[0] ?? 'status').toLowerCase()
+
+      if (sub === 'panel' || sub === 'council') {
+        return openPanel(ctx)
+      }
 
       if (sub === 'run') {
         const months = Math.max(1, Math.min(24, Math.floor(Number(parts[1] ?? 1))))

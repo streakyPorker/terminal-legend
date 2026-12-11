@@ -168,6 +168,10 @@ export function createDollar(host: DollarHost): any {
         if (options?.to === 'debug') return
         ctx.ui.notify(text, 'info')
       },
+      /** Claude's transient toast; pi's notify is the same affordance. */
+      toast(text: string) {
+        ctx.ui.notify(text, 'info')
+      },
       async open() {
         // The pi HUD is a widget that is always placed; there is no pane to
         // open, so report success and let the widget draw.
