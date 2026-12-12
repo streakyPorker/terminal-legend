@@ -5,23 +5,28 @@
 
 ## 标记点
 
-| 用途 | Hash | 提交 | 时间 |
+| 用途 | Hash | 说明 | 时间 |
 |---|---|---|---|
-| **停更冻结点**（含 pi 版落地，Claude 侧已验收） | `93a4b69cee61d1533ddd222a578e0041bfe6a7e7` | `fix(pi): scroll the panel, and reach the construction view` | 2026-12-12 09:16 +0800 |
-| **最后一个纯 Claude 提交**（pi 工作之前） | `bfe6b426c5d696b82aa2d5b0e3fd95c5306ce8ae` | `fix(war/construction): 和约写入编年史，升级座数取整（PT-119/PT-120）` | 2026-10-27 20:35 +0800 |
-| Git tag | `claude-frozen-2026-12-12` → `93a4b69` | — | — |
+| **Git tag（停更封存点）** | `1a33fd030883be42e60fdcfe712e0992acfe8cfc` | `claude-frozen-2026-12-12`，即本记录所在的提交 | 2026-12-12 09:2x +0800 |
+| **Claude 侧最后验收提交** | `93a4b69cee61d1533ddd222a578e0041bfe6a7e7` | `fix(pi): scroll the panel, and reach the construction view`；744/744 在此跑通 | 2026-12-12 09:16 +0800 |
+| **最后一个纯 Claude 提交** | `bfe6b426c5d696b82aa2d5b0e3fd95c5306ce8ae` | `fix(war/construction): 和约写入编年史，升级座数取整（PT-119/PT-120）`；pi 工作之前 | 2026-10-27 20:35 +0800 |
+
+`93a4b69` 与 tag `1a33fd0` 之间，Claude 侧代码**零差异**（已核对：`git diff 93a4b69 1a33fd0 -- engine/ view/ hooks/ statusline/ types/` 为空），
+差别只有本记录、`CLAUDE.md` 的增加，以及 pre-commit 的版本号自增（0.1.248 → 0.1.249）。
 
 **分析起点怎么选：**
 
 - 查「pi 移植把 Claude 侧改动了什么」→ `git diff bfe6b42 93a4b69 -- engine/ view/ hooks/ statusline/ types/ .claude-plugin/`
-- 查「Claude 侧最后一次可运行状态」→ checkout `bfe6b42`（纯 Claude，无 pi 层）
+- 查「最后一次验收通过的 Claude 侧」→ checkout `93a4b69`
+- 查「纯 Claude、无 pi 层」→ checkout `bfe6b42`
 - 查「停更后 Claude 侧是否被人动过」→ `git diff 93a4b69 HEAD -- engine/ view/ hooks/ statusline/ types/ .claude-plugin/`
 
 ## 冻结时 Claude 侧的状态与证据
 
-- `claude plugin test .` → **744 / 744 通过**，81 个文件
+- `claude plugin test .` → **744 / 744 通过**，81 个文件（在 `93a4b69` 上跑）
 - `claude plugin validate .` → 通过（仅有既存的 informational warnings：hooks 调用的 `$` 成员清单、state 读写键）
-- 插件版本 **0.1.248**（`plugin.json` 与 `marketplace.json` 同步）
+- 验收时插件版本 **0.1.248**；此后每次提交由 pre-commit 自增，当前 **0.1.249**
+- 版本号自增不影响行为，但会让两端 `plugin.json` 不同——对比时用 tag 或 hash，不要用版本号
 
 ## `bfe6b42..93a4b69` 对 Claude 侧的改动（共 7 文件，全部行为中立）
 

@@ -2,10 +2,13 @@
 
 ## Claude Code 侧已停更（2026-12-12）
 
-Claude Code 插件**停止更新**，pi 版继续迭代。冻结在提交
-`93a4b69cee61d1533ddd222a578e0041bfe6a7e7`（tag `claude-frozen-2026-12-12`），
-最后一个纯 Claude 提交是 `bfe6b42`。要修 Claude 侧，从这两个 hash 起建分支分析，
-不要在 pi 的迭代分支上顺手改。完整记录与「允许的例外」见
+Claude Code 插件**停止更新**，pi 版继续迭代。封存点：tag **`claude-frozen-2026-12-12`**
+（`1a33fd0`，即本记录所在提交）。Claude 侧**最后一次验收通过**的提交是
+`93a4b69`（`claude plugin test .` 744/744，插件版本 0.1.248）；**最后一个纯 Claude 提交**
+是 `bfe6b42`。
+
+要修 Claude 侧，从这两个 hash 起建分支分析，不要在 pi 的迭代分支上顺手改。
+完整记录、`bfe6b42..93a4b69` 的逐文件改动清单与「允许的例外」见
 [`docs/claude-freeze.md`](docs/claude-freeze.md)。
 
 ## 试玩问题记录（必须）
