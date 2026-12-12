@@ -72,7 +72,7 @@ claude plugin test .
 | `../platform.ts` | 引擎需要的宿主能力（模型调用、项目根、三个文件操作） |
 | `dollar.ts` | Claude 形状的 `$` 在 pi 上的实现（状态、模型、fs、UI） |
 | `index.ts` | 扩展入口：注册工具与 `/v3`、注入 GM prompt、HUD、自驱动 |
-| `dev.ts` | 开发用 soak 工具（`v3_dev_soak`），需 `-e` 显式加载 |
+| `devtools.ts` | 开发用 soak / 烟测工具（`v3_dev_soak`、`v3_dev_smoke`），`PI_LEGEND_DEV=1` 时由 `index.ts` 注册 |
 | `render/width.ts` | 列宽测量与裁剪（本地实现，面板层可脱离 pi 测试） |
 | `render/kit.ts` | 面板排版原语：heading / stat / meter / table / rule |
 | `render/panels/*.ts` | 17 个面板的逐面板移植（语义对齐，布局用 kit 重排） |
@@ -93,8 +93,12 @@ claude plugin test .
 第 3 关用 `v3_dev_soak`：
 
 ```bash
-pi -e ./pi/index.ts -e ./pi/dev.ts -p \
+PI_LEGEND_DEV=1 pi -e ./pi/index.ts -p \
   "调用 v3_dev_soak，months=36, seed=18360101, liveEvents=true"
 ```
+
+开发工具必须由 `index.ts` 在同一模块图里注册（上例用环境变量开启），**不要**写成
+第二个 `-e`：pi 给每个 `-e` 独立的模块实例，第二个入口会拿到自己那份
+`pi/dollar.ts`，于是 soak 推进的世界和工具看到的世界不是同一个。
 
 `seed` 固定即可复现同一局；`/v3 new` 缺省仍用时间戳做种子。

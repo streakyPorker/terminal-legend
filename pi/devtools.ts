@@ -1,7 +1,10 @@
 /**
- * Development-only tools for pi. Load it explicitly:
+ * Development-only tools, registered from `index.ts` when `PI_LEGEND_DEV=1`.
  *
- *   pi -e ./pi/index.ts -e ./pi/dev.ts
+ * They are registered from the same module graph as the game, not loaded as a
+ * second `-e` entry: pi gives each `-e` its own module instances, so a separate
+ * entry file would get its own copy of `pi/dollar.ts` and therefore its own
+ * plugin state — a soak started there would advance a world no tool could see.
  *
  * Nothing here is part of the player surface; it exists so a long autonomous
  * run can be started, measured and diagnosed without a human at the keyboard.
@@ -15,6 +18,7 @@ import { newWorld } from '../engine/sim'
 import { loadGame } from '../engine/save'
 import { getWorld, setUi, setWorld } from '../hooks/internal'
 import { advanceGame } from '../hooks/council'
+import * as tools from '../hooks/tools'
 import { createDollar } from './dollar'
 
 type Violation = { month: string; rule: string; detail: string }
@@ -145,7 +149,67 @@ function checkWorld(world: WorldState, previous: WorldState | undefined): Violat
   return violations
 }
 
-export default function terminalLegendDev(pi: ExtensionAPI): void {
+export function registerDevTools(pi: ExtensionAPI): void {
+  /**
+   * Every tool handler, called with empty input.
+   *
+   * A `deny` is a pass: it means the handler validated and returned, so every
+   * `$` member it touches exists. An exception is the failure this looks for —
+   * the shape that cost a soak run eight months of progress (`$.ui.toast` was
+   * missing while the first seven months touched nothing that used it).
+   */
+  pi.registerTool({
+    name: 'v3_dev_smoke',
+    label: 'v3_dev_smoke',
+    description:
+      '开发用：对全部 v3_* 处理器做一次空参烟测，报告哪些抛异常（用于发现 $ 缺成员）。',
+    parameters: Type.Object({}) as never,
+    async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
+      const dollar = createDollar({ pi, ctx, invalidate: () => undefined })
+      const handlers: Record<string, ($: unknown, e: unknown) => Promise<unknown>> = {
+        v3_status: tools.handleV3Status,
+        v3_inspect: tools.handleV3Inspect,
+        v3_manual: tools.handleV3Manual,
+        v3_forecast: tools.handleV3Forecast,
+        v3_advance: tools.handleV3Advance,
+        v3_cheat: tools.handleV3Cheat,
+        v3_action: tools.handleV3Action,
+        v3_policy: tools.handleV3Policy,
+        v3_diplomacy: tools.handleV3Diplomacy,
+        v3_situation: tools.handleV3Situation,
+        v3_event: tools.handleV3Event,
+        v3_leader: tools.handleV3Leader,
+        v3_save: tools.handleV3Save,
+        v3_control: tools.handleV3Control,
+        v3_play: tools.handleV3Play,
+      }
+
+      const report: { tool: string; outcome: string }[] = []
+      for (const [name, handler] of Object.entries(handlers)) {
+        try {
+          const out = (await handler(dollar, {})) as { result?: string; deny?: string }
+          report.push({
+            tool: name,
+            outcome: out.deny !== undefined ? `deny: ${out.deny.slice(0, 40)}` : 'ok',
+          })
+        } catch (error) {
+          report.push({ tool: name, outcome: `THREW: ${String(error).slice(0, 120)}` })
+        }
+      }
+
+      const failures = report.filter(entry => entry.outcome.startsWith('THREW'))
+      return {
+        content: [
+          {
+            type: 'text' as const,
+            text: JSON.stringify({ failures, report }, null, 2),
+          },
+        ],
+        isError: failures.length > 0,
+      }
+    },
+  })
+
   pi.registerTool({
     name: 'v3_dev_soak',
     label: 'v3_dev_soak',

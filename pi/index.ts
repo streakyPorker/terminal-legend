@@ -51,6 +51,7 @@ import {
 import { runV3Command } from '../hooks/commands'
 import { councilAction } from '../hooks/council'
 import { createDollar } from './dollar'
+import { registerDevTools } from './devtools'
 import { PanelComponent, type PanelSnapshot } from './render/panel'
 import { themePalette } from './render/theme'
 
@@ -81,6 +82,10 @@ const HANDLERS: Record<string, Handler> = {
 let driveRemaining = 0
 
 export default function terminalLegend(pi: ExtensionAPI): void {
+  // Dev tools live in this module graph on purpose: a second `-e` entry gets
+  // its own module instances and therefore its own plugin state.
+  if (process.env.PI_LEGEND_DEV === '1') registerDevTools(pi)
+
   const hudCells: { lines: string[] } = { lines: [] }
   let currentCtx: ExtensionContext | undefined
 

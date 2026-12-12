@@ -32,7 +32,8 @@ import { applyModifiers } from '../../../engine/modifiers'
 import { bar, fmtMoney, fmtNumber, padEnd, tierName } from '../../../view/format'
 import { fromName } from '../../palette'
 import type { Kit, Palette } from '../../kit'
-import { graphemes, visibleWidth } from '../../width'
+import { visibleWidth } from '../../width'
+import { wrapText } from '../../text'
 
 /**
  * Player-facing queue-row label: a new build reads `农场×2`, an upgrade reads
@@ -97,63 +98,6 @@ function buildingGroups(): BuildingGroup[] {
   return rest.length > 0 ? [...BUILDING_GROUPS, { label: '其他', ids: rest }] : BUILDING_GROUPS
 }
 
-/**
- * Segments a paragraph so wrapping never splits a word: an ASCII run (a number,
- * `v3_action`) stays one chunk, while a wide character breaks on its own —
- * Chinese has no word boundaries, so it may wrap anywhere.
- */
-function textChunks(paragraph: string): string[] {
-  const chunks: string[] = []
-  let word = ''
-  for (const grapheme of graphemes(paragraph)) {
-    if (/^[\x21-\x7e]+$/.test(grapheme)) {
-      word += grapheme
-      continue
-    }
-    if (word !== '') {
-      chunks.push(word)
-      word = ''
-    }
-    chunks.push(grapheme)
-  }
-  if (word !== '') chunks.push(word)
-  return chunks
-}
-
-/**
- * Fills `width` columns from `textChunks`; a chunk wider than a whole line (a
- * long Latin token) is the only thing that gets hard-split. The panel returns
- * lines, so long prose has to be broken here rather than by the host.
- */
-function wrapText(text: string, width: number): string[] {
-  const limit = Math.max(1, width)
-  const lines: string[] = []
-  for (const paragraph of text.split('\n')) {
-    let line = ''
-    for (const chunk of textChunks(paragraph)) {
-      // A wrapped line never starts with the separator space.
-      if (chunk === ' ' && line === '') continue
-      if (visibleWidth(line + chunk) <= limit) {
-        line += chunk
-        continue
-      }
-      if (line !== '') lines.push(line)
-      line = ''
-      for (let rest = chunk; rest !== ''; ) {
-        let head = ''
-        for (const grapheme of graphemes(rest)) {
-          if (head !== '' && visibleWidth(head + grapheme) > limit) break
-          head += grapheme
-        }
-        rest = rest.slice(head.length)
-        if (rest === '') line = head
-        else lines.push(head)
-      }
-    }
-    lines.push(line)
-  }
-  return lines
-}
 export function renderConstruction(world: WorldState, kit: Kit): string[] {
   const player = world.countries[world.playerId]
   if (player === undefined) return [kit.fit(kit.palette.dim('无进行中的游戏。'))]
