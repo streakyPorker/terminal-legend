@@ -1,5 +1,13 @@
 # terminal-legend 项目约定
 
+## Claude Code 侧已停更（2026-12-12）
+
+Claude Code 插件**停止更新**，pi 版继续迭代。冻结在提交
+`93a4b69cee61d1533ddd222a578e0041bfe6a7e7`（tag `claude-frozen-2026-12-12`），
+最后一个纯 Claude 提交是 `bfe6b42`。要修 Claude 侧，从这两个 hash 起建分支分析，
+不要在 pi 的迭代分支上顺手改。完整记录与「允许的例外」见
+[`docs/claude-freeze.md`](docs/claude-freeze.md)。
+
 ## 试玩问题记录（必须）
 
 - 每次试玩（包括 GM 会话）发现**不合理、反直觉、无法解释或明显失衡**的现象，**立即**追加到
