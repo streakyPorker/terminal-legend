@@ -114,13 +114,34 @@ export default function terminalLegend(pi: ExtensionAPI): void {
 
   // ---------------------------------------------------------------- tools
 
+  // Every tool is registered inactive. The declarations serialize to ~15k
+  // characters (~8k tokens) and would otherwise sit in the system prompt of
+  // every session, including ones that never touch the game. `/v3` activates
+  // them for the session; `/v3 end` puts them away again.
+  const gameToolNames = new Set<string>()
+  let gameToolsActive = false
+
+  const activateGameTools = (): void => {
+    const wanted = new Set([...pi.getActiveTools(), ...gameToolNames])
+    pi.setActiveTools([...wanted])
+    gameToolsActive = true
+  }
+
+  const deactivateGameTools = (): void => {
+    pi.setActiveTools(pi.getActiveTools().filter(name => !gameToolNames.has(name)))
+    gameToolsActive = false
+  }
+
   for (const spec of TOOL_SPECS) {
     const handler = HANDLERS[spec.name]
     if (handler === undefined) continue
+    gameToolNames.add(spec.name)
     pi.registerTool({
       name: spec.name,
       label: spec.name,
       description: spec.description,
+      // Off until `/v3` asks for them; see the note above.
+      defaultActive: false,
       // Claude's manifests carry plain JSON Schema; `Type.Unsafe` adopts it
       // verbatim so both hosts validate against the same contract.
       parameters: Type.Unsafe(spec.inputSchema) as never,
@@ -174,6 +195,10 @@ export default function terminalLegend(pi: ExtensionAPI): void {
 
   pi.on('before_agent_start', async (event, ctx) => {
     currentCtx = ctx
+    // The narrator prompt is worth a couple of thousand tokens on every turn.
+    // It only earns that when the game is actually in play this session — a
+    // save sitting on disk in a session you have not opened costs nothing.
+    if (!gameToolsActive) return undefined
     const current = await activeWorld(createDollar({ pi, ctx, invalidate: invalidateHud }))
     if (current === undefined) return undefined
     const options = event.systemPromptOptions
@@ -288,6 +313,10 @@ export default function terminalLegend(pi: ExtensionAPI): void {
       const parts = args.trim().split(/\s+/).filter(part => part !== '')
       const sub = (parts[0] ?? 'status').toLowerCase()
 
+      // Asking for the game is what puts its tools in front of the model, so
+      // the declarations only cost tokens in sessions where you asked to play.
+      if (sub !== 'end' && sub !== 'help') activateGameTools()
+
       if (sub === 'panel' || sub === 'council') {
         return openPanel(ctx)
       }
@@ -309,6 +338,8 @@ export default function terminalLegend(pi: ExtensionAPI): void {
       }
 
       const result = await runV3Command(dollar, { args } as never, ctx.model?.id ?? 'session')
+      // `/v3 end` closes the game, so the tools go back to inactive.
+      if (sub === 'end') deactivateGameTools()
       await drawHud(ctx)
       return result.text
     },

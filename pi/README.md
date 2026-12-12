@@ -4,48 +4,59 @@
 是工具与命令层；它们通过一个名为 `$` 的宿主对象取用外部能力。本目录提供 pi 的这一半，
 Claude Code 插件那一侧保持原样、行为冻结。
 
-## 安装与启用（按需，非常驻）
+## 安装与启用：常驻 0 token，工具懒加载
 
-**默认不加载。** 15 个 `v3_*` 工具声明的序列化体积是 14,877 字符（约 8,000 tokens），
-一旦常驻就会在每个 pi 会话的 system prompt 里白吃这一份。所以这里**不装在**
-`~/.pi/agent/extensions/`（全局自动发现）里，只在你要玩的时候加载：
+15 个 `v3_*` 工具的声明序列化 **14,877 字符**（约 8,000 tokens）。如果它们常驻，
+每个 pi 会话的 system prompt 都会被撑大，包括完全不玩游戏的会话。所以：
 
-### 方式一：显式 `-e`（零残留，推荐给「偶尔玩」）
+- 扩展本身可以常驻（命令 + 事件回调），**常驻成本实测 0 token**；
+- 15 个工具全部 `defaultActive: false`，只有你敲 `/v3` 之后才激活；
+- GM 的 narrator prompt（1,237 字符）也只在工具激活后注入。
 
-```bash
-pi -e /home/developer/gaming/terminal-legend/pi/index.ts
-```
+实测（同一目录、同一模型，`/plen` 探针取 `ctx.getSystemPrompt()`）：
 
-不写任何配置、不需要 trust、退出即消失。缺点是要打全路径，可自行加个别名：
+| 状态 | system prompt | 激活的游戏工具 |
+|---|---|---|
+| 不加载扩展 | 6,834 字符 | 0 |
+| 加载但未 `/v3` | **6,834 字符** | 0 |
+| `/v3 run 1` 之后 | 8,122 字符 | 15 |
 
-```bash
-# ~/.bashrc
-alias legend='pi -e /home/developer/gaming/terminal-legend/pi/index.ts'
-```
+即：**不玩的时候一分钱不花**。玩的时候多出约 8,122 − 6,834 = 1,288 字符的
+narrator 段，加上 14,877 字符的工具声明（工具声明由 pi 在 system prompt 之外单独
+下发，所以不计入上面的数字）。
 
-### 方式二：项目内发现（推荐给「在游戏仓库里玩」）
-
-仓库里已建好 `.pi/extensions/terminal-legend -> ../../pi`（该目录在 `.gitignore` 里，
-属本地便利）。只有在**游戏仓库**里启动 pi 才会加载，在别的仓库（比如 runtime）
-零开销。项目级 `.pi` 需要一次 trust 授权：
-
-```bash
-cd /home/developer/gaming/terminal-legend && pi -a   # 首次授权后为永久
-```
-
-### 方式三：全局常驻（成本最高，不推荐）
+### 推荐：全局安装（因为常驻免费）
 
 ```bash
 ln -sfn /home/developer/gaming/terminal-legend/pi ~/.pi/agent/extensions/terminal-legend
 ```
 
-每个 pi 会话都会注册 15 个工具（约 8,000 tokens/会话）。只在你会频繁跨仓库玩时用；
-删除软链即恢复零开销。
+软链指向 `pi/` 而不是仓库根：pi 把一个「含 `index.ts` 的目录」当作一个扩展，
+而仓库根是 Claude 插件的根（`hooks/` 必须留在那里，插件才加载得起来）。
 
-> 软链指向 `pi/` 而不是仓库根：pi 把一个「含 `index.ts` 的目录」当作一个扩展，
-> 而仓库根是 Claude 插件的根（`hooks/` 必须留在那里，插件才加载得起来）。
+### 或者只要在游戏仓库里生效
 
-启用后会话启动时若当前目录有 `.terminal-legend/save.json`，会自动续档。
+仓库里有 `.pi/extensions/terminal-legend -> ../../pi`（`.gitignore` 里，本地便利）。
+只有在游戏仓库启动 pi 才会加载，需要一次 `pi -a` 授权：
+
+```bash
+cd /home/developer/gaming/terminal-legend && pi -a
+```
+
+### 或者完全不装
+
+```bash
+pi -e /home/developer/gaming/terminal-legend/pi/index.ts
+```
+
+### 工具什么时候激活
+
+- 任何 `/v3 <子命令>`（除 `end` / `help`）都会激活工具；
+- `/v3 end` 会把工具收回未激活状态；
+- 激活只在**当前会话**有效，新会话重新从一开始的零成本状态。
+
+所以对话里直接说「推进一月」之前，先敲一次 `/v3 status`（或直接 `/v3 next`）；
+否则模型手里没有这些工具。
 
 ## 玩法
 
