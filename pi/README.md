@@ -4,17 +4,48 @@
 是工具与命令层；它们通过一个名为 `$` 的宿主对象取用外部能力。本目录提供 pi 的这一半，
 Claude Code 插件那一侧保持原样、行为冻结。
 
-## 安装与启用
+## 安装与启用（按需，非常驻）
+
+**默认不加载。** 15 个 `v3_*` 工具声明的序列化体积是 14,877 字符（约 8,000 tokens），
+一旦常驻就会在每个 pi 会话的 system prompt 里白吃这一份。所以这里**不装在**
+`~/.pi/agent/extensions/`（全局自动发现）里，只在你要玩的时候加载：
+
+### 方式一：显式 `-e`（零残留，推荐给「偶尔玩」）
+
+```bash
+pi -e /home/developer/gaming/terminal-legend/pi/index.ts
+```
+
+不写任何配置、不需要 trust、退出即消失。缺点是要打全路径，可自行加个别名：
+
+```bash
+# ~/.bashrc
+alias legend='pi -e /home/developer/gaming/terminal-legend/pi/index.ts'
+```
+
+### 方式二：项目内发现（推荐给「在游戏仓库里玩」）
+
+仓库里已建好 `.pi/extensions/terminal-legend -> ../../pi`（该目录在 `.gitignore` 里，
+属本地便利）。只有在**游戏仓库**里启动 pi 才会加载，在别的仓库（比如 runtime）
+零开销。项目级 `.pi` 需要一次 trust 授权：
+
+```bash
+cd /home/developer/gaming/terminal-legend && pi -a   # 首次授权后为永久
+```
+
+### 方式三：全局常驻（成本最高，不推荐）
 
 ```bash
 ln -sfn /home/developer/gaming/terminal-legend/pi ~/.pi/agent/extensions/terminal-legend
 ```
 
-软链指向 `pi/` 而不是仓库根：pi 把一个「含 `index.ts` 的目录」当作一个扩展，
-而仓库根是 Claude 插件的根（`hooks/` 必须留在那里，插件才加载得起来）。
+每个 pi 会话都会注册 15 个工具（约 8,000 tokens/会话）。只在你会频繁跨仓库玩时用；
+删除软链即恢复零开销。
 
-启用后每个 pi 会话都会注册 `v3_*` 工具与 `/v3` 命令；会话启动时若当前目录有
-`.terminal-legend/save.json`，会自动续档。删除软链即关闭。
+> 软链指向 `pi/` 而不是仓库根：pi 把一个「含 `index.ts` 的目录」当作一个扩展，
+> 而仓库根是 Claude 插件的根（`hooks/` 必须留在那里，插件才加载得起来）。
+
+启用后会话启动时若当前目录有 `.terminal-legend/save.json`，会自动续档。
 
 ## 玩法
 
