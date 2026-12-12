@@ -21,7 +21,11 @@ function recorder(): Recorder {
   }
 }
 
-function makePanel(width = 80, tab: 'council' | 'overview' = 'council'): {
+function makePanel(
+  width = 80,
+  tab: 'council' | 'overview' = 'council',
+  rows = 40,
+): {
   panel: PanelComponent
   actions: Recorder
   renders: () => number
@@ -30,7 +34,7 @@ function makePanel(width = 80, tab: 'council' | 'overview' = 'council'): {
   let renders = 0
   const actions = recorder()
   const panel = new PanelComponent(
-    { requestRender: () => { renders += 1 } },
+    { requestRender: () => { renders += 1 }, rows: () => rows },
     { world, ui: { ...initialUi(), tab } },
     actions,
   )
@@ -122,6 +126,34 @@ const cases: TestCase[] = [
       const { panel } = makePanel()
       panel.notice('已保存')
       assertIncludes(panel.render(80).join('\n'), '已保存', 'notice visible')
+    },
+  },
+  {
+    name: 'pages a body taller than the terminal instead of clipping it',
+    fn: () => {
+      // The council tab carries the construction panel at its end, so it can be
+      // taller than a short terminal. Scrolling is the only way to reach it.
+      const { panel } = makePanel(80, 'council', 20)
+      const top = panel.render(80)
+      assert(top.length <= 20, `frame is ${top.length} rows, more than the terminal`)
+      const topText = top.join('\n')
+      panel.handleInput(' ')
+      const paged = panel.render(80).join('\n')
+      assert(paged !== topText, 'space pages the body')
+    },
+  },
+  {
+    name: 'scrolls by line and stops at the end',
+    fn: () => {
+      const { panel } = makePanel(80, 'council', 20)
+      panel.render(80)
+      for (let step = 0; step < 200; step++) panel.handleInput('\x1b[B')
+      const lines = panel.render(80)
+      assert(lines.length <= 20, 'frame stays within the terminal')
+      // Scrolling past the end must clamp, not blank the body.
+      assert(lines.join('\n').trim() !== '', 'body is still drawn')
+      panel.handleInput('\x1b[A')
+      assert(panel.render(80).length <= 20, 'scrolls back up')
     },
   },
 ]

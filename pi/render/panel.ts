@@ -46,10 +46,25 @@ export type PanelActions = {
 
 export type PanelHost = {
   requestRender(): void
+  /** Rows the terminal has, so the body can be paged rather than clipped. */
+  rows?(): number
 }
 
 const WIDE_KEYS = ['\t']
 const SHIFT_TAB = '\x1b[Z'
+
+/** Rows spent on the frame: tab bar, status, rule, a blank, footer and one spare. */
+const CHROME_ROWS = 6
+const MIN_BODY_ROWS = 8
+const MAX_BODY_ROWS = 40
+
+function keyDown(data: string): boolean {
+  return data === '\x1b[B' || data === 'j'
+}
+
+function keyUp(data: string): boolean {
+  return data === '\x1b[A' || data === 'k'
+}
 
 export class PanelComponent {
   private tab: TabId
@@ -61,6 +76,8 @@ export class PanelComponent {
   private cachedLines: string[] = []
   private cacheKey = ''
   private message = ''
+  private scroll = 0
+  private bodyRows = MIN_BODY_ROWS
 
   constructor(
     host: PanelHost,
@@ -82,7 +99,7 @@ export class PanelComponent {
     this.host.requestRender()
   }
 
-  /** Transient line under the panel, e.g. the result of the last key. */
+  /** Transient line under the body, e.g. the result of the last key. */
   notice(text: string): void {
     this.message = text
     this.cacheKey = ''
@@ -111,6 +128,26 @@ export class PanelComponent {
     }
     if (data === '\x1b[D') {
       this.shiftTab(-1)
+      return
+    }
+
+    // Paging, then single lines. A panel taller than the terminal would
+    // otherwise lose its tail — the council tab carries the construction panel
+    // at its end, and that view has no other way in.
+    if (data === ' ' || data === '\x1b[6~') {
+      this.scrollBy(this.bodyRows - 2)
+      return
+    }
+    if (data === 'b' || data === '\x1b[5~') {
+      this.scrollBy(-(this.bodyRows - 2))
+      return
+    }
+    if (keyDown(data)) {
+      this.scrollBy(1)
+      return
+    }
+    if (keyUp(data)) {
+      this.scrollBy(-1)
       return
     }
 
@@ -156,6 +193,18 @@ export class PanelComponent {
     this.host.requestRender()
   }
 
+  private scrollBy(delta: number): void {
+    this.scrollTo(this.scroll + delta)
+  }
+
+  private scrollTo(position: number): void {
+    const clamped = Math.max(0, position)
+    if (clamped === this.scroll) return
+    this.scroll = clamped
+    this.cacheKey = ''
+    this.host.requestRender()
+  }
+
   private shiftTab(step: number): void {
     const index = TAB_LABELS.findIndex(([id]) => id === this.tab)
     const next = TAB_LABELS[(index + step + TAB_LABELS.length) % TAB_LABELS.length]
@@ -165,7 +214,10 @@ export class PanelComponent {
   render(width: number): string[] {
     this.width = width
     const kit = createKit(width, this.palette)
-    const key = `${width}|${this.tab}|${this.snapshot.world.tick}|${this.snapshot.world.date.year}.${this.snapshot.world.date.month}|${this.snapshot.ui.council.report.length}|${this.message}`
+    const rows = this.host.rows?.() ?? 40
+    this.bodyRows = Math.max(MIN_BODY_ROWS, Math.min(MAX_BODY_ROWS, rows - CHROME_ROWS))
+
+    const key = `${width}|${this.tab}|${this.snapshot.world.tick}|${this.snapshot.world.date.year}.${this.snapshot.world.date.month}|${this.snapshot.ui.council.report.length}|${this.message}|${this.scroll}|${this.bodyRows}`
     if (key === this.cacheKey && this.cachedLines.length > 0) return this.cachedLines
 
     const lines: string[] = []
@@ -189,25 +241,36 @@ export class PanelComponent {
         ),
       ),
     )
-    lines.push('')
 
+    let body: string[] = []
     try {
-      lines.push(
-        ...renderTab(this.tab, this.snapshot.world, kit, { council: this.snapshot.ui.council }),
-      )
+      body = renderTab(this.tab, this.snapshot.world, kit, { council: this.snapshot.ui.council })
     } catch (error) {
       // A panel must never take the session down with it.
-      lines.push(this.palette.dim(`面板渲染失败：${String(error)}`))
+      body = [this.palette.dim(`面板渲染失败：${String(error)}`)]
     }
 
+    // Keep the viewport full rather than showing empty space past the end.
+    const maxScroll = Math.max(0, body.length - this.bodyRows)
+    if (this.scroll > maxScroll) this.scroll = maxScroll
+    const visible = body.slice(this.scroll, this.scroll + this.bodyRows)
+
+    lines.push('', ...visible)
+
     if (this.message !== '') {
-      lines.push('', kit.fit(this.palette.accent(this.message)))
+      lines.push(kit.fit(this.palette.accent(this.message)))
     }
 
     lines.push(kit.rule())
+    const position =
+      body.length > this.bodyRows
+        ? ` ${this.scroll + 1}-${Math.min(body.length, this.scroll + this.bodyRows)}/${body.length}`
+        : ''
     lines.push(
       kit.fit(
-        kit.palette.dim('Tab/←→ 切页 · 1-9 直达 · n 推进 · r 托管 · s 秘书 · m 月数 · d/g 委托 · w 存 · q 关'),
+        kit.palette.dim(
+          `Tab/←→ 切页 · 1-9 直达 · ↑↓/空格 滚动${position} · n 推进 · r 托管 · s 秘书 · m 月数 · d/g 委托 · w 存 · q 关`,
+        ),
       ),
     )
 

@@ -42,7 +42,14 @@ export const TAB_LABELS: [TabId, string][] = [
 ]
 
 const renderers: Record<TabId, TabRenderer> = {
-  council: (world, kit, context) => renderCouncil(world, kit, { council: context.council }),
+  // Claude's CouncilPanel ends by embedding the construction panel, so the
+  // council tab carries it here too. Without this the construction view would
+  // exist but be unreachable from the panel.
+  council: (world, kit, context) => [
+    ...renderCouncil(world, kit, { council: context.council }),
+    '',
+    ...renderConstruction(world, kit),
+  ],
   overview: (world, kit) => renderOverview(world, kit),
   rankings: (world, kit) => renderRankings(world, kit),
   market: (world, kit) => renderMarket(world, kit),
@@ -70,9 +77,4 @@ export function renderTab(tab: TabId, world: WorldState, kit: Kit, context: TabC
 /** True when every tab has a renderer; the host shows a notice otherwise. */
 export function isPorted(tab: TabId): boolean {
   return renderers[tab] !== undefined
-}
-
-/** The construction tab is reachable from the council tab in the Claude UI. */
-export function renderConstructionTab(world: WorldState, kit: Kit): string[] {
-  return renderConstruction(world, kit)
 }

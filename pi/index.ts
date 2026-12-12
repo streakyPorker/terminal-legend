@@ -207,7 +207,10 @@ export default function terminalLegend(pi: ExtensionAPI): void {
     await ctx.ui.custom<void>(
       (tui, theme, _keybindings, done) => {
         const component = new PanelComponent(
-          { requestRender: () => tui.requestRender() },
+          {
+            requestRender: () => tui.requestRender(),
+            rows: () => tui.terminal?.rows ?? 40,
+          },
           initial,
           {
             advance: () => {
